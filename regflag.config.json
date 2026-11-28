@@ -1,0 +1,8 @@
+{
+  "project": "RegFlag Demo",
+  "devEnvironment": "Development",
+  "prodEnvironment": "Production",
+  "codePaths": ["demo-app"],
+  "traitKeys": ["country", "age_group"],
+  "maxFlagsPerPlan": 5
+}
