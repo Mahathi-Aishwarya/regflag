@@ -1,0 +1,21 @@
+{
+  "name": "regflag",
+  "version": "0.1.0",
+  "private": true,
+  "description": "RegFlag: a GitHub agent that turns a new rule into safe, approved Flagsmith flag changes",
+  "type": "commonjs",
+  "bin": {
+    "regflag": "regflag/bin/regflag.js"
+  },
+  "scripts": {
+    "test": "node --test test/",
+    "regflag": "node regflag/bin/regflag.js",
+    "mock": "node mock/server.js",
+    "offline-demo": "node scripts/offline-demo.js",
+    "demo": "node demo-app/server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT"
+}
