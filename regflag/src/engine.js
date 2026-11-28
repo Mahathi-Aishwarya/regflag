@@ -256,6 +256,17 @@ async function rehearseCommand({ cfg, client, planId, log = () => {} }) {
   return { ok: result.ok, bundle, report, reportFile };
 }
 
+/** An undone plan may be applied again. Keep its old audit record next to the new one. */
+function archiveUndoneAudit(cfg, id) {
+  const json = auditFile(cfg, id, 'json');
+  if (!fs.existsSync(json)) return;
+  const stamp = String(JSON.parse(fs.readFileSync(json, 'utf8')).undoneAt || Date.now()).replace(/[^0-9]/g, '');
+  for (const ext of ['json', 'md']) {
+    const from = auditFile(cfg, id, ext);
+    if (fs.existsSync(from)) fs.renameSync(from, path.resolve(cfg.cwd, cfg.auditDir, `${id}.undone-${stamp}.${ext}`));
+  }
+}
+
 /** Step 3: apply to Production. Only after approval, only if nothing changed since planning. */
 async function applyCommand({ cfg, client, planId, approve, log = () => {} }) {
   const bundle = loadBundle(cfg, planId);
@@ -263,7 +274,10 @@ async function applyCommand({ cfg, client, planId, approve, log = () => {} }) {
     throw new UserError(`Approval does not match this plan. Pass --approve ${bundle.planHash} only after a human has approved it.`);
   }
   if (!bundle.rehearsal || !bundle.rehearsal.passed) throw new UserError('This plan has no passing rehearsal, so it cannot be applied.');
-  if (fs.existsSync(auditFile(cfg, bundle.planHash, 'json'))) throw new UserError('This plan was already applied. See its audit entry.');
+  const priorAudit = auditFile(cfg, bundle.planHash, 'json');
+  if (fs.existsSync(priorAudit) && !JSON.parse(fs.readFileSync(priorAudit, 'utf8')).undoneAt) {
+    throw new UserError('This plan was already applied. See its audit entry.');
+  }
 
   const ctx = await resolveContext(cfg, client);
   const { plan } = bundle;
@@ -313,6 +327,7 @@ async function applyCommand({ cfg, client, planId, approve, log = () => {} }) {
       verification: { testUsers: users.length, allExpectationsMet: true },
       undoneAt: null,
     };
+    archiveUndoneAudit(cfg, bundle.planHash);
     writeFile(auditFile(cfg, bundle.planHash, 'json'), JSON.stringify(record, null, 2));
     const report = renderApplied(record);
     writeFile(auditFile(cfg, bundle.planHash, 'md'), report);
