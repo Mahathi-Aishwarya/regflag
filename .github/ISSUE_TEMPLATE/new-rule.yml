@@ -1,0 +1,28 @@
+name: New rule
+description: Describe a new legal, policy or app-store rule so RegFlag can propose flag changes.
+title: "[Rule] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A maintainer adds the **regulation** label to start RegFlag.
+        RegFlag only proposes a plan and proves it in Development.
+        A required reviewer must approve before Production changes.
+  - type: textarea
+    id: rule
+    attributes:
+      label: Rule text
+      description: Paste the rule in plain words.
+      placeholder: "No personalised ads for under-18s in country X."
+    validations:
+      required: true
+  - type: input
+    id: regions
+    attributes:
+      label: Countries or regions
+      description: Optional.
+  - type: input
+    id: date
+    attributes:
+      label: Effective date
+      description: Optional.
