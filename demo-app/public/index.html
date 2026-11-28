@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SocialApp demo (RegFlag)</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header>
+    <h1>SocialApp <span>demo</span></h1>
+    <p>A pretend social app. Each feature below is switched by a Flagsmith flag.</p>
+  </header>
+  <main>
+    <section class="who">
+      <h2>Who is using the app?</h2>
+      <div id="personas" class="personas"></div>
+      <p id="traits" class="traits"></p>
+    </section>
+    <div id="error" class="error" hidden></div>
+    <section class="grid">
+      <article class="card" id="feed">
+        <h3>Feed <span class="badge always">ALWAYS</span></h3>
+        <p>Posts from friends. Not behind a flag.</p>
+      </article>
+      <article class="card" id="ads">
+        <h3>Personalised ads <span class="badge"></span></h3>
+        <p>Ads tailored to this person's activity.</p>
+      </article>
+      <article class="card" id="face">
+        <h3>Face filter <span class="badge"></span></h3>
+        <p>Camera filter that uses face detection.</p>
+      </article>
+      <article class="card" id="chat">
+        <h3>AI chat <span class="badge"></span></h3>
+        <p>A chatbot that talks to the user.</p>
+      </article>
+    </section>
+    <p class="legend">A card turns grey when its flag is OFF for this person. Reload after a RegFlag change to see it land.</p>
+  </main>
+  <script src="/app.js"></script>
+</body>
+</html>
