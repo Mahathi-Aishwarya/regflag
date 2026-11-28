@@ -7,12 +7,14 @@ const { FlagsmithClient } = require('../src/flagsmith');
 const engine = require('../src/engine');
 const { redact } = require('../src/util');
 const { ruleFromIssueBody } = require('../src/issue');
+const { runDoctor } = require('../src/doctor');
 
 const HELP = `RegFlag: turn a new rule into safe, approved Flagsmith flag changes
 
 Usage: regflag <command> [options]
 
 Commands:
+  doctor                        Check the setup (key, project, environments, flags) before a real run
   flags                         List flags and where the code uses them
   plan      --rule "text"       Ask the brain for a plan and check it (also: --rule-file, --issue-event)
   rehearse  --id <plan id>      Try the plan in Development, prove it on test users, put Development back
@@ -71,6 +73,14 @@ async function main() {
   }
 
   const cfg = loadConfig();
+
+  if (command === 'doctor') {
+    const checker = cfg.apiKey ? new FlagsmithClient({ apiUrl: cfg.apiUrl, edgeUrl: cfg.edgeUrl, apiKey: cfg.apiKey }) : null;
+    const checks = await runDoctor({ cfg, client: checker });
+    for (const c of checks) console.log(`${c.ok ? 'OK  ' : 'FAIL'} ${c.name}${c.detail ? ' - ' + c.detail : ''}`);
+    return checks.every((c) => c.ok) ? 0 : 1;
+  }
+
   if (!cfg.apiKey) throw new engine.UserError('FLAGSMITH_API_KEY is not set. Create an Organisation API key in Flagsmith and set it as an environment variable.');
   const client = new FlagsmithClient({ apiUrl: cfg.apiUrl, edgeUrl: cfg.edgeUrl, apiKey: cfg.apiKey });
   const log = (m) => console.error(m);
