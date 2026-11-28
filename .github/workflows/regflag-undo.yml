@@ -1,0 +1,45 @@
+name: RegFlag undo
+
+# Run this by hand (Actions tab -> RegFlag undo -> Run workflow) with the plan id from the issue.
+on:
+  workflow_dispatch:
+    inputs:
+      plan_id:
+        description: Plan id (16 hex characters) shown in the issue comment
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: regflag-flagsmith
+  cancel-in-progress: false
+
+jobs:
+  undo:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Restore Production
+        env:
+          FLAGSMITH_API_KEY: ${{ secrets.FLAGSMITH_API_KEY }}
+          REGFLAG_PROJECT: ${{ vars.REGFLAG_PROJECT }}
+          REGFLAG_APPROVER: ${{ github.actor }}
+          PLAN_ID: ${{ inputs.plan_id }}
+        run: node regflag/bin/regflag.js undo --id "$PLAN_ID"
+
+      - name: Commit the audit entry
+        continue-on-error: true
+        env:
+          PLAN_ID: ${{ inputs.plan_id }}
+        run: |
+          git config user.name "regflag[bot]"
+          git config user.email "regflag@users.noreply.github.com"
+          git add audit/
+          git commit -m "RegFlag audit: undo plan $PLAN_ID" || exit 0
+          git push
