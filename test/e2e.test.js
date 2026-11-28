@@ -99,6 +99,19 @@ test('undo restores Production and cannot be repeated', async (t) => {
   await assert.rejects(engine.undoCommand({ cfg: ctx.cfg, client: ctx.client, planId: ctx.id }), /already undone/);
 });
 
+test('an undone plan can be applied again and the old audit record is kept', async (t) => {
+  const ctx = await proposed(t);
+  await engine.applyCommand({ cfg: ctx.cfg, client: ctx.client, planId: ctx.id, approve: ctx.id });
+  await engine.undoCommand({ cfg: ctx.cfg, client: ctx.client, planId: ctx.id });
+  const again = await engine.applyCommand({ cfg: ctx.cfg, client: ctx.client, planId: ctx.id, approve: ctx.id });
+  assert.equal(again.record.undoneAt, null);
+  assert.equal(ctx.mock.state.states['prod-env-key'][101].overrides.length, 1);
+  const files = fs.readdirSync(path.join(ctx.cwd, 'audit'));
+  assert.ok(files.some((f) => /\.undone-\d+\.json$/.test(f)), `expected an archived record in ${files.join(', ')}`);
+  // applying twice in a row (without an undo) is still refused
+  await assert.rejects(engine.applyCommand({ cfg: ctx.cfg, client: ctx.client, planId: ctx.id, approve: ctx.id }), /already applied/);
+});
+
 test('a stale plan is refused when Production changed after planning', async (t) => {
   const ctx = await proposed(t);
   ctx.mock.state.segments.push({ id: 900, name: 'someone else', description: '', project: 1, rules: [{ type: 'ALL', conditions: [{ operator: 'EQUAL', property: 'plan', value: 'pro' }], rules: [] }] });
