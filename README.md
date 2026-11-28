@@ -43,6 +43,8 @@ This starts a mock Flagsmith and runs the real RegFlag engine: plan, rehearse, a
 
 ## Use it for real
 
+A longer step-by-step version is in [docs/setup.md](docs/setup.md). Run `npm run regflag -- doctor` to check your setup.
+
 ### 1. Flagsmith
 
 1. Create a free [Flagsmith Cloud](https://app.flagsmith.com) project (Development and Production come with it).
@@ -81,6 +83,7 @@ Open http://127.0.0.1:3000 and switch between the three personas (minor in X, ad
 ## Commands
 
 ```
+npm run regflag -- doctor                         # check the setup before a real run
 npm run regflag -- flags                          # list flags and where the code uses them
 npm run regflag -- propose --rule-file examples/rule.txt   # plan + rehearse, writes the evidence pack
 npm run regflag -- apply --id <plan id> --approve <plan id>
@@ -120,6 +123,8 @@ demo-app/         SocialApp demo with a persona switcher
 mock/             offline mock Flagsmith (tests and demos)
 .github/          issue template and workflows (plan, apply with approval, undo)
 test/             unit and end-to-end tests
+docs/             setup guide and demo video script
+SECURITY.md       threat model and good practice
 ```
 
 ## Tests
@@ -128,11 +133,13 @@ test/             unit and end-to-end tests
 npm test
 ```
 
-19 tests cover the checker, scanner, brain adapters, issue parsing, and the full plan, rehearse, apply and undo flow, including stale plans, tampered plans, wrong approvals, failed rehearsals and automatic rollback.
+35 tests cover the checker, scanner, AI adapters, Flagsmith client (headers, error redaction, request bodies), the setup check, issue parsing, and the full plan, rehearse, apply and undo flow, including stale plans, tampered plans, wrong approvals, failed rehearsals, automatic rollback and re-applying an undone plan.
 
 ## Honest limits
 
-- The automated tests and the offline demo run against a **mock** Flagsmith that mirrors the documented API. The first run against live Flagsmith Cloud may need small fixes. Unverified assumptions: the response shape of `GET /api/__future__/.../features/{id}/` and the Edge API base URL (`https://edge.api.flagsmith.com/api/v1`, configurable with `REGFLAG_EDGE_URL`).
+- **Verified live on 2026-11-28** against a Flagsmith Cloud free-plan project: `doctor`, `flags`, `propose` (rehearsal in Development), and `apply` and `undo` in Production all worked, and each left Flagsmith exactly as it found it. Only the minor in X lost ads. That run used the offline stand-in brain.
+- **Not yet verified live:** a real AI provider, and the GitHub Actions workflows (they are written but have not run).
+- The automated tests and the offline demo run against a **mock** Flagsmith that mirrors the documented API.
 - Flagsmith Edge can take a few seconds to reflect a change, so RegFlag polls for up to 45 seconds (`REGFLAG_POLL_TIMEOUT_MS`).
 - Environments with **change requests** enabled are not supported (RegFlag stops with a clear message).
 - One audience (segment) per plan. A rule with several audiences needs several issues.
