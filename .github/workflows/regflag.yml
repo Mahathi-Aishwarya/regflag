@@ -1,0 +1,128 @@
+name: RegFlag
+
+# Starts when a maintainer adds the "regulation" label to an issue.
+# Only people with triage/write access can add labels, so strangers cannot start a run.
+on:
+  issues:
+    types: [labeled]
+
+permissions:
+  contents: read
+  issues: write
+
+# One run at a time, so two plans never change Flagsmith together.
+concurrency:
+  group: regflag-flagsmith
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    name: Job 1 - plan and rehearse
+    if: github.event.label.name == 'regulation'
+    runs-on: ubuntu-latest
+    outputs:
+      plan_hash: ${{ steps.propose.outputs.plan_hash }}
+      status: ${{ steps.propose.outputs.status }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # The issue text is untrusted. It is read from the event file, never pasted into a shell command.
+      - name: Plan, then rehearse in Development
+        id: propose
+        continue-on-error: true
+        env:
+          FLAGSMITH_API_KEY: ${{ secrets.FLAGSMITH_API_KEY }}
+          REGFLAG_AI_PROVIDER: ${{ vars.REGFLAG_AI_PROVIDER || 'mock' }}
+          REGFLAG_AI_API_KEY: ${{ secrets.REGFLAG_AI_API_KEY }}
+          REGFLAG_AI_MODEL: ${{ vars.REGFLAG_AI_MODEL }}
+          REGFLAG_PROJECT: ${{ vars.REGFLAG_PROJECT }}
+        run: node regflag/bin/regflag.js propose --issue-event "$GITHUB_EVENT_PATH"
+
+      - name: Post the evidence pack on the issue
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ github.event.issue.number }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          mkdir -p regflag-out
+          if [ ! -f regflag-out/report.md ]; then
+            printf '## RegFlag could not run\n\nNothing was changed. See the [workflow run](%s) for details.\n' "$RUN_URL" > regflag-out/report.md
+          fi
+          gh issue comment "$ISSUE" --body-file regflag-out/report.md
+
+      - name: Keep the plan for Job 2
+        if: steps.propose.outputs.plan_hash != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: regflag-plan
+          path: regflag-out/${{ steps.propose.outputs.plan_hash }}
+          retention-days: 7
+
+  apply:
+    name: Job 2 - apply to Production (needs approval)
+    needs: plan
+    if: needs.plan.outputs.status == 'pass'
+    runs-on: ubuntu-latest
+    # Create an Environment called "production" with required reviewers.
+    # GitHub pauses this job until one of them approves.
+    environment: production
+    permissions:
+      contents: write
+      issues: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: regflag-plan
+          path: regflag-out/${{ needs.plan.outputs.plan_hash }}
+
+      - name: Find out who approved
+        id: who
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          approvers=$(gh api "repos/$REPO/actions/runs/$RUN_ID/approvals" --jq '[.[].user.login] | join(",")' || true)
+          echo "approvers=${approvers:-unknown}" >> "$GITHUB_OUTPUT"
+
+      - name: Apply to Production
+        env:
+          FLAGSMITH_API_KEY: ${{ secrets.FLAGSMITH_API_KEY }}
+          REGFLAG_PROJECT: ${{ vars.REGFLAG_PROJECT }}
+          REGFLAG_APPROVER: ${{ steps.who.outputs.approvers }}
+          PLAN_HASH: ${{ needs.plan.outputs.plan_hash }}
+        run: node regflag/bin/regflag.js apply --id "$PLAN_HASH" --approve "$PLAN_HASH"
+
+      - name: Post the result on the issue
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ github.event.issue.number }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          mkdir -p regflag-out
+          if [ ! -f regflag-out/report.md ]; then
+            printf '## RegFlag could not apply the plan\n\nProduction was not changed. See the [workflow run](%s).\n' "$RUN_URL" > regflag-out/report.md
+          fi
+          gh issue comment "$ISSUE" --body-file regflag-out/report.md
+
+      - name: Commit the audit entry
+        continue-on-error: true
+        env:
+          PLAN_HASH: ${{ needs.plan.outputs.plan_hash }}
+        run: |
+          git config user.name "regflag[bot]"
+          git config user.email "regflag@users.noreply.github.com"
+          git add audit/
+          git commit -m "RegFlag audit: plan $PLAN_HASH" || exit 0
+          git push
