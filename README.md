@@ -149,7 +149,7 @@ npm test
 - **Verified live on 2026-11-28** against a Flagsmith Cloud free-plan project: `doctor`, `flags`, `propose` (rehearsal in Development), and `apply` and `undo` in Production all worked, and each left Flagsmith exactly as it found it. Only the minor in X lost ads. That run used the offline stand-in brain.
 - **Verified in GitHub Actions on 2026-11-29:** adding the `regulation` label to an issue started the workflow. Job 1 posted the evidence pack, Job 2 waited for a required reviewer, applied the change after approval, commented the result and committed an audit entry. Only the minor in X lost ads.
 - **Flagsmith CLI second opinion verified live on 2026-11-29** from the command line against the same Flagsmith Cloud project, with `@flagsmith/cli` v2.0.0: rehearsal in Development, apply in Production (the CLI agreed with RegFlag for all three test users, and the audit entry records it), then undo. Production was left clean.
-- **Not yet verified live:** a real AI provider, and the undo *workflow* in GitHub (undo itself was verified from the command line).
+- **Not yet verified live:** a real AI provider, the undo *workflow* in GitHub (undo itself was verified from the command line), and a GitHub Actions run with the new CLI install step (the unit tests do pass on GitHub's Linux runners, and the CLI itself was verified from the command line).
 - The automated tests and the offline demo run against a **mock** Flagsmith that mirrors the documented API.
 - Flagsmith Edge can take a few seconds to reflect a change, so RegFlag polls for up to 45 seconds (`REGFLAG_POLL_TIMEOUT_MS`).
 - Environments with **change requests** enabled are not supported (RegFlag stops with a clear message).
