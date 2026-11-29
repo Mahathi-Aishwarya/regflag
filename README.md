@@ -75,15 +75,16 @@ A longer step-by-step version is in [docs/setup.md](docs/setup.md). Run `npm run
 ### The demo app
 
 ```
-FLAGSMITH_ENV_KEY=<Production environment key> npm run demo
+npm run demo
 ```
 
-Open http://127.0.0.1:3000 and switch between the three personas (minor in X, adult in X, minor in Y) to watch the change land. In PowerShell, set the variable first: `$env:FLAGSMITH_ENV_KEY = "..."`.
+Open http://127.0.0.1:3000 and switch between the three personas (minor in X, adult in X, minor in Y) to watch the change land. With `FLAGSMITH_API_KEY` in `.env`, the app finds the Production client key by itself. You can also set `FLAGSMITH_ENV_KEY` yourself.
 
 ## Commands
 
 ```
 npm run regflag -- doctor                         # check the setup before a real run
+npm run regflag -- audit                          # list applied plans and who approved them
 npm run regflag -- flags                          # list flags and where the code uses them
 npm run regflag -- propose --rule-file examples/rule.txt   # plan + rehearse, writes the evidence pack
 npm run regflag -- apply --id <plan id> --approve <plan id>
@@ -123,8 +124,9 @@ demo-app/         SocialApp demo with a persona switcher
 mock/             offline mock Flagsmith (tests and demos)
 .github/          issue template and workflows (plan, apply with approval, undo)
 test/             unit and end-to-end tests
-docs/             setup guide and demo video script
+docs/             setup guide, architecture and demo video script
 SECURITY.md       threat model and good practice
+CONTRIBUTING.md   how to work on the project
 ```
 
 ## Tests
@@ -133,12 +135,13 @@ SECURITY.md       threat model and good practice
 npm test
 ```
 
-35 tests cover the checker, scanner, AI adapters, Flagsmith client (headers, error redaction, request bodies), the setup check, issue parsing, and the full plan, rehearse, apply and undo flow, including stale plans, tampered plans, wrong approvals, failed rehearsals, automatic rollback and re-applying an undone plan.
+42 tests cover the checker, scanner, AI adapters, Flagsmith client (headers, error redaction, request bodies), the setup check, the audit list, the demo key lookup, issue parsing, and the full plan, rehearse, apply and undo flow, including stale plans, tampered plans, wrong approvals, failed rehearsals, automatic rollback and re-applying an undone plan.
 
 ## Honest limits
 
 - **Verified live on 2026-11-28** against a Flagsmith Cloud free-plan project: `doctor`, `flags`, `propose` (rehearsal in Development), and `apply` and `undo` in Production all worked, and each left Flagsmith exactly as it found it. Only the minor in X lost ads. That run used the offline stand-in brain.
-- **Not yet verified live:** a real AI provider, and the GitHub Actions workflows (they are written but have not run).
+- **Verified in GitHub Actions on 2026-11-29:** adding the `regulation` label to an issue started the workflow. Job 1 posted the evidence pack, Job 2 waited for a required reviewer, applied the change after approval, commented the result and committed an audit entry. Only the minor in X lost ads.
+- **Not yet verified live:** a real AI provider, and the undo *workflow* in GitHub (undo itself was verified from the command line).
 - The automated tests and the offline demo run against a **mock** Flagsmith that mirrors the documented API.
 - Flagsmith Edge can take a few seconds to reflect a change, so RegFlag polls for up to 45 seconds (`REGFLAG_POLL_TIMEOUT_MS`).
 - Environments with **change requests** enabled are not supported (RegFlag stops with a clear message).
