@@ -115,6 +115,7 @@ Also: `plan` and `rehearse` separately, `--rule "text"`, and `--issue-event <fil
 
 - **Management API:** list projects, environments, features and segments; create a segment; read, create and delete segment overrides (the `/api/__future__/` routes, which the official Flagsmith CLI also uses and which support versioned environments).
 - **SDK API:** evaluate test users with transient identities and traits (nothing is stored).
+- **Flagsmith CLI** (v2, [`@flagsmith/cli`](https://www.npmjs.com/package/@flagsmith/cli)): a second opinion on every proof. After RegFlag's own check passes, it runs `flagsmith evaluate --identity ... --trait ...` for each test user in Development, and again in Production after an apply. If the CLI and RegFlag disagree, the rehearsal fails, or the apply is rolled back. The CLI only reads: RegFlag still makes every change through the Management API. `REGFLAG_CLI_CHECK` is `auto` (use it if installed, the default), `on` (require it, as the GitHub workflow does) or `off`.
 - Without Flagsmith there are no flags, segments or overrides to change, so it is core to the project.
 
 ## AI brain
@@ -141,12 +142,13 @@ CONTRIBUTING.md   how to work on the project
 npm test
 ```
 
-42 tests cover the checker, scanner, AI adapters, Flagsmith client (headers, error redaction, request bodies), the setup check, the audit list, the demo key lookup, issue parsing, and the full plan, rehearse, apply and undo flow, including stale plans, tampered plans, wrong approvals, failed rehearsals, automatic rollback and re-applying an undone plan.
+50 tests cover the checker, scanner, AI adapters, Flagsmith client (headers, error redaction, request bodies), the CLI second opinion (agreeing, disagreeing and missing CLI), the setup check, the audit list, the demo key lookup, issue parsing, and the full plan, rehearse, apply and undo flow, including stale plans, tampered plans, wrong approvals, failed rehearsals, automatic rollback and re-applying an undone plan.
 
 ## Honest limits
 
 - **Verified live on 2026-11-28** against a Flagsmith Cloud free-plan project: `doctor`, `flags`, `propose` (rehearsal in Development), and `apply` and `undo` in Production all worked, and each left Flagsmith exactly as it found it. Only the minor in X lost ads. That run used the offline stand-in brain.
 - **Verified in GitHub Actions on 2026-11-29:** adding the `regulation` label to an issue started the workflow. Job 1 posted the evidence pack, Job 2 waited for a required reviewer, applied the change after approval, commented the result and committed an audit entry. Only the minor in X lost ads.
+- **Flagsmith CLI second opinion verified live on 2026-11-29** from the command line against the same Flagsmith Cloud project, with `@flagsmith/cli` v2.0.0: rehearsal in Development, apply in Production (the CLI agreed with RegFlag for all three test users, and the audit entry records it), then undo. Production was left clean.
 - **Not yet verified live:** a real AI provider, and the undo *workflow* in GitHub (undo itself was verified from the command line).
 - The automated tests and the offline demo run against a **mock** Flagsmith that mirrors the documented API.
 - Flagsmith Edge can take a few seconds to reflect a change, so RegFlag polls for up to 45 seconds (`REGFLAG_POLL_TIMEOUT_MS`).

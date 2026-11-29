@@ -15,6 +15,7 @@ flowchart LR
   J2 --> CLI
   CLI --> AI[AI model API]
   CLI --> FS[Flagsmith: Management API and SDK API]
+  CLI -.second opinion.-> FC[Flagsmith CLI: flagsmith evaluate]
   CLI --> A[(audit/ in the repo)]
 ```
 
@@ -84,6 +85,7 @@ Management calls send `Authorization: Api-Key <organisation key>`. Evaluation se
 - **Overrides only.** Creating or restoring a segment override is easy to reverse. Deleting flags or editing defaults is not, so it is not allowed.
 - **The `__future__` routes.** The official Flagsmith CLI uses them, and the older create route refuses environments with v2 feature versioning.
 - **Transient identities.** Evaluation never stores test users in Flagsmith.
+- **A second opinion from the official CLI.** RegFlag's own client proves each change. The Flagsmith CLI (`flagsmith evaluate`, read-only) then resolves the same test users independently. If the two disagree, the rehearsal fails or the apply rolls back. The CLI never makes changes. The code is in `regflag/src/cli-check.js`, and the CLI is started without a shell so nothing in a flag or trait name can run as a command.
 - **Development is restored after every rehearsal.** A rehearsal leaves no trace except the shared segment.
 - **The fingerprint and the snapshot.** The fingerprint ties approval to the exact plan. The snapshot catches Production changing between planning and applying.
 - **The artifact between jobs.** Job 2 receives Job 1's plan as an artifact, so what was rehearsed is what is applied.
