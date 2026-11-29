@@ -1,0 +1,28 @@
+{
+  "planHash": "62ccf226adf6d6d9",
+  "appliedAt": "2026-11-29T10:12:05.434Z",
+  "approvedBy": "Mahathi-Aishwarya",
+  "rule": "No personalised ads for under-18s in country X",
+  "brain": "mock (offline stand-in)",
+  "project": "RegFlag Demo",
+  "environment": "Production",
+  "segment": {
+    "id": 1207841,
+    "name": "regflag: age_group = minor AND country = X",
+    "createdByRegFlag": false
+  },
+  "audience": "age_group = minor AND country = X",
+  "changes": [
+    {
+      "flag": "personalised_ads",
+      "flagId": 308019,
+      "enabled": false,
+      "previous": null
+    }
+  ],
+  "verification": {
+    "testUsers": 3,
+    "allExpectationsMet": true
+  },
+  "undoneAt": null
+}
