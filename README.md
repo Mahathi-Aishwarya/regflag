@@ -4,6 +4,12 @@
 
 Built for the [Toggle Wars hackathon](https://www.wemakedevs.org/hackathons/flagsmith) (WeMakeDevs and Flagsmith), **Track 2: AI Agents and Feature Flags**.
 
+## Demo video
+
+[![RegFlag demo video: a new rule goes in, a safe and approved flag change comes out](https://img.youtube.com/vi/ySGPjH7KlCU/maxresdefault.jpg)](https://youtu.be/ySGPjH7KlCU)
+
+**[Watch the 3½-minute demo on YouTube](https://youtu.be/ySGPjH7KlCU).** It follows one rule from a GitHub issue to the evidence pack, the required-reviewer approval, the verified change in Production, the audit entry and the undo. The footage comes from real runs on GitHub and Flagsmith. The AI step in the demo uses the offline stand-in brain (see [Honest limits](#honest-limits)).
+
 ## The problem
 
 A new rule arrives, such as *"no personalised ads for under-18s in country X"*. Engineers must find the affected features, write targeting rules by hand, and hope nothing else breaks. There is no proof it works and no record of who approved it.
