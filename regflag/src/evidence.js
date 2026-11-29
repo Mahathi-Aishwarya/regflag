@@ -27,6 +27,15 @@ function renderEvidence({ rule, plan, planHash, usage = {}, missing = [], rehear
       : `**Verdict: FAIL.** The rehearsal in \`${devEnv}\` did not match. Do not approve this plan.`,
   );
   out.push('');
+  const cli = rehearsal.cli;
+  if (cli && cli.used) {
+    out.push(
+      cli.ok
+        ? `Second opinion: the official **Flagsmith CLI** (\`${safe(cli.command)}\`, ${safe(cli.version)}) resolved the same result for every test user.`
+        : `Second opinion: the official **Flagsmith CLI** (\`${safe(cli.command)}\`) disagreed on: ${(cli.mismatches || []).map(safe).join('; ')}.`,
+    );
+    out.push('');
+  }
   out.push(`Plan \`${planHash}\` · Project \`${safe(projectName)}\` · Brain \`${safe(provider)}\``);
   out.push('');
 

@@ -9,6 +9,7 @@ const { redact } = require('../src/util');
 const { ruleFromIssueBody } = require('../src/issue');
 const { runDoctor } = require('../src/doctor');
 const { listAudit, formatAudit } = require('../src/audit');
+const { createCli } = require('../src/cli-check');
 
 const HELP = `RegFlag: turn a new rule into safe, approved Flagsmith flag changes
 
@@ -25,6 +26,7 @@ Commands:
   audit     [--json]            List applied plans: who approved, what changed, and whether undone
 
 Environment: FLAGSMITH_API_KEY, REGFLAG_AI_PROVIDER, REGFLAG_AI_API_KEY (see .env.example)
+  REGFLAG_CLI_CHECK=auto|on|off   Second opinion from the official Flagsmith CLI (default auto: used if installed)
 `;
 
 function parseArgs(argv) {
@@ -129,7 +131,9 @@ async function main() {
   }
 
   if (command === 'rehearse' || command === 'propose') {
-    const out = await engine.rehearseCommand({ cfg, client, planId: args.id, log });
+    const cli = await createCli({ cfg, UserError: engine.UserError });
+    if (cli) log(`Flagsmith CLI cross-check on (${cli.version}).`);
+    const out = await engine.rehearseCommand({ cfg, client, planId: args.id, log, cli });
     writeReport(cfg, out.report);
     setOutput('plan_hash', out.bundle.planHash);
     setOutput('status', out.ok ? 'pass' : 'fail');
@@ -138,7 +142,9 @@ async function main() {
   }
 
   if (command === 'apply') {
-    const out = await engine.applyCommand({ cfg, client, planId: args.id, approve: args.approve === true ? '' : args.approve, log });
+    const cli = await createCli({ cfg, UserError: engine.UserError });
+    if (cli) log(`Flagsmith CLI cross-check on (${cli.version}).`);
+    const out = await engine.applyCommand({ cfg, client, planId: args.id, approve: args.approve === true ? '' : args.approve, log, cli });
     writeReport(cfg, out.report);
     console.log(`Applied plan ${out.record.planHash} to ${out.record.environment}. Audit entry: ${cfg.auditDir}/${out.record.planHash}.json`);
     return 0;

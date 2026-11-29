@@ -29,6 +29,9 @@ function loadConfig({ cwd = process.cwd(), env = process.env } = {}) {
     apiUrl: env.REGFLAG_API_URL || 'https://api.flagsmith.com/api/v1',
     edgeUrl: env.REGFLAG_EDGE_URL || 'https://edge.api.flagsmith.com/api/v1',
     apiKey: env.FLAGSMITH_API_KEY || '',
+    // Second opinion from the official Flagsmith CLI: auto (use it if installed), on (require it) or off.
+    cliMode: env.REGFLAG_CLI_CHECK || 'auto',
+    cliBin: env.REGFLAG_CLI || 'flagsmith',
     outDir: env.REGFLAG_OUT || 'regflag-out',
     auditDir: env.REGFLAG_AUDIT_DIR || 'audit',
     pollTimeoutMs: num(env.REGFLAG_POLL_TIMEOUT_MS, 45000),

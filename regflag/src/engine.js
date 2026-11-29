@@ -149,6 +149,27 @@ async function waitForExpected({ cfg, client, env, users, plan, features, before
   }
 }
 
+/**
+ * Second opinion: ask the official Flagsmith CLI to evaluate the same test users and compare
+ * with what we expect. Returns { used: false } when no CLI is available.
+ */
+async function crossCheckWithCli({ cfg, cli, ctx, env, users, plan, before }) {
+  if (!cli) return { used: false };
+  const deadline = Date.now() + cfg.pollTimeoutMs;
+  for (;;) {
+    const after = {};
+    for (const u of users) after[u.id] = await cli.evaluate({ project: ctx.project.id, envKey: env.api_key, user: u });
+    const rows = buildChecks({ plan, users, before, after, features: ctx.features });
+    const ok = rows.every((r) => r.checks.every((c) => c.ok));
+    if (ok || Date.now() >= deadline) {
+      const mismatches = [];
+      for (const r of rows) for (const c of r.checks) if (!c.ok) mismatches.push(`${r.label}: ${c.flag} (expected ${c.expected})`);
+      return { used: true, ok, version: cli.version, command: 'flagsmith evaluate', mismatches };
+    }
+    await sleep(cfg.pollIntervalMs);
+  }
+}
+
 async function restoreOverrides(client, env, seg, changed, log) {
   for (const c of [...changed].reverse()) {
     try {
@@ -209,7 +230,7 @@ async function planCommand({ cfg, client, rule, env = process.env, fetchImpl = f
 }
 
 /** Step 2: try the plan in Development, prove it on test users, then put Development back. */
-async function rehearseCommand({ cfg, client, planId, log = () => {} }) {
+async function rehearseCommand({ cfg, client, planId, log = () => {}, cli = null }) {
   const bundle = loadBundle(cfg, planId);
   const ctx = await resolveContext(cfg, client);
   const { plan } = bundle;
@@ -219,6 +240,7 @@ async function rehearseCommand({ cfg, client, planId, log = () => {} }) {
   const before = await evaluateAll(client, ctx.dev.api_key, users);
   const changed = [];
   let result;
+  let cliResult = { used: false };
   try {
     for (const a of plan.affected_flags) {
       const feature = featureByName(ctx, a.flag);
@@ -228,16 +250,18 @@ async function rehearseCommand({ cfg, client, planId, log = () => {} }) {
       changed.push({ feature, prev });
     }
     result = await waitForExpected({ cfg, client, env: ctx.dev, users, plan, features: ctx.features, before });
+    cliResult = await crossCheckWithCli({ cfg, cli, ctx, env: ctx.dev, users, plan, before });
   } finally {
     await restoreOverrides(client, ctx.dev, seg, changed, log);
   }
 
   bundle.rehearsal = {
-    passed: result.ok,
+    passed: result.ok && (!cliResult.used || cliResult.ok),
     env: ctx.dev.name,
     at: new Date().toISOString(),
     segment: { id: seg.id, name: plan.segment.name, created: seg.created },
     users: result.rows,
+    cli: cliResult,
   };
   saveBundle(cfg, bundle);
   const report = renderEvidence({
@@ -253,7 +277,7 @@ async function rehearseCommand({ cfg, client, planId, log = () => {} }) {
     provider: bundle.provider,
   });
   const reportFile = writeFile(path.resolve(cfg.cwd, cfg.outDir, bundle.planHash, 'evidence.md'), report);
-  return { ok: result.ok, bundle, report, reportFile };
+  return { ok: bundle.rehearsal.passed, bundle, report, reportFile };
 }
 
 /** An undone plan may be applied again. Keep its old audit record next to the new one. */
@@ -268,7 +292,7 @@ function archiveUndoneAudit(cfg, id) {
 }
 
 /** Step 3: apply to Production. Only after approval, only if nothing changed since planning. */
-async function applyCommand({ cfg, client, planId, approve, log = () => {} }) {
+async function applyCommand({ cfg, client, planId, approve, log = () => {}, cli = null }) {
   const bundle = loadBundle(cfg, planId);
   if (approve !== bundle.planHash) {
     throw new UserError(`Approval does not match this plan. Pass --approve ${bundle.planHash} only after a human has approved it.`);
@@ -302,6 +326,10 @@ async function applyCommand({ cfg, client, planId, approve, log = () => {} }) {
     }
     const result = await waitForExpected({ cfg, client, env: ctx.prod, users, plan, features: ctx.features, before });
     if (!result.ok) throw new UserError(`Verification in ${ctx.prod.name} failed, so the change was rolled back.`);
+    const cliResult = await crossCheckWithCli({ cfg, cli, ctx, env: ctx.prod, users, plan, before });
+    if (cliResult.used && !cliResult.ok) {
+      throw new UserError(`The Flagsmith CLI disagrees with RegFlag's own check in ${ctx.prod.name} (${cliResult.mismatches.join('; ')}), so the change was rolled back.`);
+    }
 
     const record = {
       planHash: bundle.planHash,
@@ -324,7 +352,11 @@ async function applyCommand({ cfg, client, planId, approve, log = () => {} }) {
         enabled: plan.affected_flags[i].override.enabled,
         previous: c.prev,
       })),
-      verification: { testUsers: users.length, allExpectationsMet: true },
+      verification: {
+        testUsers: users.length,
+        allExpectationsMet: true,
+        cli: cliResult.used ? { tool: '@flagsmith/cli', version: cliResult.version, command: cliResult.command, agrees: true } : { used: false },
+      },
       undoneAt: null,
     };
     archiveUndoneAudit(cfg, bundle.planHash);
@@ -354,6 +386,10 @@ function renderApplied(record) {
   lines.push('');
   lines.push(`Verified in ${safe(record.environment)} with ${record.verification.testUsers} test users: every expectation was met.`);
   lines.push('');
+  if (record.verification.cli && record.verification.cli.agrees) {
+    lines.push(`Cross-checked with the official Flagsmith CLI (\`${safe(record.verification.cli.command)}\`, ${safe(record.verification.cli.version)}): it resolved the same result for every test user.`);
+    lines.push('');
+  }
   lines.push(`To undo, run the **RegFlag undo** workflow with plan id \`${record.planHash}\`, or \`regflag undo --id ${record.planHash}\`.`);
   return lines.join('\n');
 }
