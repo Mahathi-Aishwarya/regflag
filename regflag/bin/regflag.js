@@ -8,6 +8,7 @@ const engine = require('../src/engine');
 const { redact } = require('../src/util');
 const { ruleFromIssueBody } = require('../src/issue');
 const { runDoctor } = require('../src/doctor');
+const { listAudit, formatAudit } = require('../src/audit');
 
 const HELP = `RegFlag: turn a new rule into safe, approved Flagsmith flag changes
 
@@ -21,6 +22,7 @@ Commands:
   propose   --rule "text"       plan + rehearse in one step, and write the evidence pack
   apply     --id <id> --approve <id>   Apply to Production (only after a human approved)
   undo      --id <id>           Restore Production to how it was before the plan
+  audit     [--json]            List applied plans: who approved, what changed, and whether undone
 
 Environment: FLAGSMITH_API_KEY, REGFLAG_AI_PROVIDER, REGFLAG_AI_API_KEY (see .env.example)
 `;
@@ -73,6 +75,12 @@ async function main() {
   }
 
   const cfg = loadConfig();
+
+  if (command === 'audit') {
+    const entries = listAudit(cfg);
+    console.log(args.json ? JSON.stringify(entries, null, 2) : formatAudit(entries));
+    return 0;
+  }
 
   if (command === 'doctor') {
     const checker = cfg.apiKey ? new FlagsmithClient({ apiUrl: cfg.apiUrl, edgeUrl: cfg.edgeUrl, apiKey: cfg.apiKey }) : null;
