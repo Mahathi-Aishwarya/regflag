@@ -16,7 +16,7 @@ About 30 minutes. Do the parts in order: the local check in part 2 catches most 
 
    For each: **Enabled by default** on, **Value** empty, **Tags** none, **Server-side only** off. The note on the form says the feature is created for all environments.
 4. Create an **Organisation API key**: Organisation settings, then API Access, then Create API Key. Copy it once.
-5. For the demo app, open the **Production** environment and copy its client-side key from **SDK Keys**.
+5. Optional: the client-side key of the **Production** environment is under **SDK Keys**. `npm run demo` can also find it for you.
 
 ## 2. Check it locally
 
@@ -47,7 +47,7 @@ npm run regflag -- propose --rule-file examples/rule.txt
 | Secrets (Actions) | `REGFLAG_AI_API_KEY` | optional; skip to use the offline stand-in |
 | Variables (Actions) | `REGFLAG_AI_PROVIDER` | optional: `anthropic`, `gemini` or `openai` |
 | Variables (Actions) | `REGFLAG_AI_MODEL` | required for `gemini` and `openai` |
-| Environments | `production` | tick **Required reviewers**, add your teammate; optionally tick **Prevent self-review** |
+| Environments | `production` | tick **Required reviewers**, add your teammate (the repo must be **public** on a free plan, or the option does not appear); optionally tick **Prevent self-review** |
 | Issues, Labels | `regulation` | create the label |
 
 ## 4. First run in GitHub
@@ -57,7 +57,7 @@ npm run regflag -- propose --rule-file examples/rule.txt
 3. Read the evidence pack that RegFlag posts on the issue.
 4. In the Actions run, the reviewer clicks **Review deployments**, ticks `production`, and approves.
 5. RegFlag applies the change, verifies it, comments, and commits an entry to `audit/`.
-6. Check the demo app: `FLAGSMITH_ENV_KEY=<Production client key> npm run demo`.
+6. Check the demo app with `npm run demo`. It finds the Production client key from your `.env`.
 
 ## 5. Undo
 
@@ -75,3 +75,13 @@ Actions, then **RegFlag undo**, then Run workflow, with the plan id from the iss
 | `no passing rehearsal` | The rehearsal failed. Read the evidence pack's MISMATCH rows. |
 | Rehearsal fails but the plan looks right | Another segment override may win for the same user. Check the flag's segment overrides in Flagsmith. |
 | Plan rejected by the checker | Read the listed reasons. Usually a rule that names no audience or no matching flag. |
+
+## What the first real run taught us
+
+- **The repo must be public** for the `production` environment to offer **Required reviewers** on a free GitHub plan. A private repo shows no such option.
+- **The `regulation` label must exist** before you can add it to an issue. Create it on the Labels page first.
+- **Use a repository secret**, not an environment secret, for `FLAGSMITH_API_KEY`. Job 1 runs without the environment.
+- **Testing alone?** Keep **Prevent self-review** off so you can approve your own run, and turn it on once your teammate is the reviewer.
+- **Do not push while a run is waiting for review.** The apply job commits its audit entry to the same branch, and a push in between makes that commit fail (the apply itself still succeeds). Run `git pull` before your next push.
+- **Run it again on the same issue** by removing and re-adding the `regulation` label. If the plan was already applied, run **RegFlag undo** first.
+- **The issue form** is at `issues/new?template=new-rule.yml`. A blank issue with only the rule text also works.
