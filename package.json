@@ -8,7 +8,7 @@
     "regflag": "regflag/bin/regflag.js"
   },
   "scripts": {
-    "test": "node --test test/logic.test.js test/client.test.js test/brain-adapters.test.js test/doctor.test.js test/e2e.test.js",
+    "test": "node --test test/logic.test.js test/client.test.js test/brain-adapters.test.js test/doctor.test.js test/demo-env-key.test.js test/e2e.test.js",
     "regflag": "node regflag/bin/regflag.js",
     "mock": "node mock/server.js",
     "offline-demo": "node scripts/offline-demo.js",
