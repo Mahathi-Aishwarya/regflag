@@ -29,6 +29,10 @@ jobs:
         with:
           node-version: 22
 
+      # The official Flagsmith CLI gives every check a second opinion (flagsmith evaluate).
+      - name: Install the Flagsmith CLI
+        run: npm install -g @flagsmith/cli@2.0.0
+
       # The issue text is untrusted. It is read from the event file, never pasted into a shell command.
       - name: Plan, then rehearse in Development
         id: propose
@@ -39,6 +43,7 @@ jobs:
           REGFLAG_AI_API_KEY: ${{ secrets.REGFLAG_AI_API_KEY }}
           REGFLAG_AI_MODEL: ${{ vars.REGFLAG_AI_MODEL }}
           REGFLAG_PROJECT: ${{ vars.REGFLAG_PROJECT }}
+          REGFLAG_CLI_CHECK: 'on'
         run: node regflag/bin/regflag.js propose --issue-event "$GITHUB_EVENT_PATH"
 
       - name: Post the evidence pack on the issue
@@ -80,6 +85,9 @@ jobs:
         with:
           node-version: 22
 
+      - name: Install the Flagsmith CLI
+        run: npm install -g @flagsmith/cli@2.0.0
+
       - uses: actions/download-artifact@v4
         with:
           name: regflag-plan
@@ -100,6 +108,7 @@ jobs:
           FLAGSMITH_API_KEY: ${{ secrets.FLAGSMITH_API_KEY }}
           REGFLAG_PROJECT: ${{ vars.REGFLAG_PROJECT }}
           REGFLAG_APPROVER: ${{ steps.who.outputs.approvers }}
+          REGFLAG_CLI_CHECK: 'on'
           PLAN_HASH: ${{ needs.plan.outputs.plan_hash }}
         run: node regflag/bin/regflag.js apply --id "$PLAN_HASH" --approve "$PLAN_HASH"
 
