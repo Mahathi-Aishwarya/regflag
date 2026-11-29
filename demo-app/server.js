@@ -4,12 +4,19 @@
  * It reads flags for three made-up personas from the SDK API, so you can watch
  * a RegFlag change land in Production.
  *
- *   FLAGSMITH_ENV_KEY=<Production environment key> node demo-app/server.js
- *   (offline: REGFLAG_EDGE_URL=http://127.0.0.1:4010/api/v1 FLAGSMITH_ENV_KEY=prod-env-key)
+ *   npm run demo
+ *     Finds the Production client key from FLAGSMITH_API_KEY in .env.
+ *   FLAGSMITH_ENV_KEY=<Production client key> npm run demo
+ *     Uses the key you give it.
+ *   Offline: REGFLAG_EDGE_URL=http://127.0.0.1:4010/api/v1 FLAGSMITH_ENV_KEY=prod-env-key
  */
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const { loadDotEnv } = require('../regflag/src/config');
+
+loadDotEnv(path.join(__dirname, '..'));
+const { resolveEnvKey } = require('./env-key');
 
 const PERSONAS = {
   'minor-x': { label: 'Minor in X', identifier: 'demo-minor-x', traits: { country: 'X', age_group: 'minor' } },
@@ -19,7 +26,7 @@ const PERSONAS = {
 
 const PORT = Number(process.env.PORT || 3000);
 const EDGE_URL = (process.env.REGFLAG_EDGE_URL || 'https://edge.api.flagsmith.com/api/v1').replace(/\/+$/, '');
-const ENV_KEY = process.env.FLAGSMITH_ENV_KEY || '';
+let ENV_KEY = '';
 
 const STATIC = {
   '/': ['index.html', 'text/html; charset=utf-8'],
@@ -30,7 +37,7 @@ const STATIC = {
 async function flagsFor(personaId) {
   const persona = PERSONAS[personaId];
   if (!persona) return null;
-  if (!ENV_KEY) throw new Error('FLAGSMITH_ENV_KEY is not set. Use the Production environment key.');
+  if (!ENV_KEY) throw new Error('No Production client key. Set FLAGSMITH_ENV_KEY, or put FLAGSMITH_API_KEY in .env so the app can look it up.');
   const res = await fetch(`${EDGE_URL}/identities/`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-environment-key': ENV_KEY },
@@ -75,6 +82,16 @@ const server = http.createServer(async (req, res) => {
   return json(404, { error: 'Not found' });
 });
 
-server.listen(PORT, '127.0.0.1', () => {
-  console.log(`SocialApp demo on http://127.0.0.1:${PORT} (flags from ${EDGE_URL})`);
-});
+resolveEnvKey().then(
+  (key) => {
+    ENV_KEY = key;
+    server.listen(PORT, '127.0.0.1', () => {
+      console.log(`SocialApp demo on http://127.0.0.1:${PORT} (flags from ${EDGE_URL})`);
+      if (!ENV_KEY) console.log('Warning: no Production client key yet. Set FLAGSMITH_ENV_KEY or FLAGSMITH_API_KEY.');
+    });
+  },
+  (err) => {
+    console.error(err.message);
+    process.exit(1);
+  },
+);
